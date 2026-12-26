@@ -71,8 +71,12 @@ pub struct WireWelcome {
     pub protocol_version: String,
 }
 
-fn default_format() -> String { "json".to_string() }
-fn default_protocol_version() -> String { "0.1".to_string() }
+fn default_format() -> String {
+    "json".to_string()
+}
+fn default_protocol_version() -> String {
+    "0.1".to_string()
+}
 
 impl WireWelcome {
     /// Parse a welcome JSON line from an engine block.
@@ -91,7 +95,10 @@ impl WireWelcome {
             reflex_bindings.insert(sensor.clone(), "stream".to_string());
         }
         reflex_bindings.insert("tick_hz".to_string(), self.tick_hz.to_string());
-        reflex_bindings.insert("protocol_version".to_string(), self.protocol_version.clone());
+        reflex_bindings.insert(
+            "protocol_version".to_string(),
+            self.protocol_version.clone(),
+        );
         reflex_bindings.insert("format".to_string(), self.format.clone());
 
         RoomContract {
@@ -120,22 +127,34 @@ impl WireWelcome {
 // ============================================================
 
 /// Build a `tick` command string.
-pub fn cmd_tick() -> &'static str { "tick" }
+pub fn cmd_tick() -> &'static str {
+    "tick"
+}
 
 /// Build a `history N` command string.
-pub fn cmd_history(n: usize) -> String { format!("history {}", n) }
+pub fn cmd_history(n: usize) -> String {
+    format!("history {}", n)
+}
 
 /// Build an `actuator` command string.
-pub fn cmd_actuator(name: &str, value: f64) -> String { format!("actuator {} {}", name, value) }
+pub fn cmd_actuator(name: &str, value: f64) -> String {
+    format!("actuator {} {}", name, value)
+}
 
 /// Build a `subscribe` command string.
-pub fn cmd_subscribe() -> &'static str { "subscribe" }
+pub fn cmd_subscribe() -> &'static str {
+    "subscribe"
+}
 
 /// Build an `unsubscribe` command string.
-pub fn cmd_unsubscribe() -> &'static str { "unsubscribe" }
+pub fn cmd_unsubscribe() -> &'static str {
+    "unsubscribe"
+}
 
 /// Build a `quit` command string.
-pub fn cmd_quit() -> &'static str { "quit" }
+pub fn cmd_quit() -> &'static str {
+    "quit"
+}
 
 #[cfg(test)]
 mod tests {
@@ -189,10 +208,19 @@ mod tests {
         assert_eq!(contract.room_id, "/rooms/engine_room");
         assert_eq!(contract.identity.depth, RoomDepth::Floor);
         assert_eq!(contract.identity.grid_position, (0, 0));
-        assert!(contract.runtime_assets.reflex_bindings.contains_key("coolant_temp_c"));
+        assert!(contract
+            .runtime_assets
+            .reflex_bindings
+            .contains_key("coolant_temp_c"));
         assert!(contract.runtime_assets.reflex_bindings.contains_key("rpm"));
-        assert!(contract.runtime_assets.reflex_bindings.contains_key("tick_hz"));
-        assert!(contract.runtime_assets.reflex_bindings.contains_key("protocol_version"));
+        assert!(contract
+            .runtime_assets
+            .reflex_bindings
+            .contains_key("tick_hz"));
+        assert!(contract
+            .runtime_assets
+            .reflex_bindings
+            .contains_key("protocol_version"));
     }
 
     #[test]

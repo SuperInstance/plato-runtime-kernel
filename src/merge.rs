@@ -62,7 +62,12 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
         }
     }
 
-    MergeResult { has_conflicts, lines, clean_count, conflict_count }
+    MergeResult {
+        has_conflicts,
+        lines,
+        clean_count,
+        conflict_count,
+    }
 }
 
 /// Render merge result to text with conflict markers.
@@ -72,7 +77,10 @@ pub fn render_merge(result: &MergeResult) -> String {
         match line {
             MergeLine::Clean(text) => out.push_str(&format!("{}\n", text)),
             MergeLine::Conflict { ours, theirs } => {
-                out.push_str(&format!("<<<<<<< OURS\n{}\n=======\n{}\n>>>>>>> THEIRS\n", ours, theirs));
+                out.push_str(&format!(
+                    "<<<<<<< OURS\n{}\n=======\n{}\n>>>>>>> THEIRS\n",
+                    ours, theirs
+                ));
             }
         }
     }
@@ -83,13 +91,57 @@ pub fn render_merge(result: &MergeResult) -> String {
 mod tests {
     use super::*;
 
-    #[test] fn test_merge_no_changes() { let r = three_way_merge("a\nb", "a\nb", "a\nb"); assert!(!r.has_conflicts); assert_eq!(r.clean_count, 2); }
-    #[test] fn test_merge_ours_only() { let r = three_way_merge("a", "b", "a"); assert!(!r.has_conflicts); assert_eq!(r.lines[0], MergeLine::Clean("b".into())); }
-    #[test] fn test_merge_theirs_only() { let r = three_way_merge("a", "a", "c"); assert!(!r.has_conflicts); assert_eq!(r.lines[0], MergeLine::Clean("c".into())); }
-    #[test] fn test_merge_both_same() { let r = three_way_merge("a", "b", "b"); assert!(!r.has_conflicts); }
-    #[test] fn test_merge_conflict() { let r = three_way_merge("a", "b", "c"); assert!(r.has_conflicts); assert_eq!(r.conflict_count, 1); }
-    #[test] fn test_merge_mixed() { let r = three_way_merge("a\nb\nc", "a\nx\nc", "a\nb\ny"); assert!(!r.has_conflicts); assert_eq!(r.clean_count, 3); }
-    #[test] fn test_render_clean() { let r = three_way_merge("a", "b", "b"); let text = render_merge(&r); assert!(!text.contains("<<<<<")); }
-    #[test] fn test_render_conflict() { let r = three_way_merge("a", "b", "c"); let text = render_merge(&r); assert!(text.contains("OURS")); assert!(text.contains("THEIRS")); }
-    #[test] fn test_merge_counts() { let r = three_way_merge("a\nb\nc", "d\nb\ne", "a\nf\ne"); assert_eq!(r.clean_count + r.conflict_count, 3); }
+    #[test]
+    fn test_merge_no_changes() {
+        let r = three_way_merge("a\nb", "a\nb", "a\nb");
+        assert!(!r.has_conflicts);
+        assert_eq!(r.clean_count, 2);
+    }
+    #[test]
+    fn test_merge_ours_only() {
+        let r = three_way_merge("a", "b", "a");
+        assert!(!r.has_conflicts);
+        assert_eq!(r.lines[0], MergeLine::Clean("b".into()));
+    }
+    #[test]
+    fn test_merge_theirs_only() {
+        let r = three_way_merge("a", "a", "c");
+        assert!(!r.has_conflicts);
+        assert_eq!(r.lines[0], MergeLine::Clean("c".into()));
+    }
+    #[test]
+    fn test_merge_both_same() {
+        let r = three_way_merge("a", "b", "b");
+        assert!(!r.has_conflicts);
+    }
+    #[test]
+    fn test_merge_conflict() {
+        let r = three_way_merge("a", "b", "c");
+        assert!(r.has_conflicts);
+        assert_eq!(r.conflict_count, 1);
+    }
+    #[test]
+    fn test_merge_mixed() {
+        let r = three_way_merge("a\nb\nc", "a\nx\nc", "a\nb\ny");
+        assert!(!r.has_conflicts);
+        assert_eq!(r.clean_count, 3);
+    }
+    #[test]
+    fn test_render_clean() {
+        let r = three_way_merge("a", "b", "b");
+        let text = render_merge(&r);
+        assert!(!text.contains("<<<<<"));
+    }
+    #[test]
+    fn test_render_conflict() {
+        let r = three_way_merge("a", "b", "c");
+        let text = render_merge(&r);
+        assert!(text.contains("OURS"));
+        assert!(text.contains("THEIRS"));
+    }
+    #[test]
+    fn test_merge_counts() {
+        let r = three_way_merge("a\nb\nc", "d\nb\ne", "a\nf\ne");
+        assert_eq!(r.clean_count + r.conflict_count, 3);
+    }
 }
