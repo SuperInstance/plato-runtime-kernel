@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! PLATO Runtime Kernel — the spatial spreadsheet engine.
 //!
-//! Rooms are cells. Cells are tensors. Markdown is the AST.
+//! Rooms are cells in a grid. Markdown bullets are checks.
 //! Plain-English bullets are runtime assertions.
 //! Delta compression for sync. Three-way merge for conflict.
 
@@ -135,7 +135,7 @@ impl Baton {
     /// Advance baton to a new room scope.
     pub fn advance_to(&mut self, room_id: &str) {
         self.current_scope = room_id.to_string();
-        self.tick += 1;
+        self.tick = self.tick.saturating_add(1);
     }
 
     /// Set a data field.
@@ -180,81 +180,125 @@ pub struct AssertionResult {
     pub summary: String,
 }
 
-/// Extract assertions from a Markdown spec's Behavioral Constraints section.
+/// Extract assertions from a Markdown spec's Behavioral Constraints sections:
+/// every list item in them, with indented lines that follow it.
 pub fn extract_assertions(markdown: &str) -> Vec<String> {
-    let mut assertions = Vec::new();
-    let mut in_constraints = false;
+    let mut assertions: Vec<String> = Vec::new();
+    // The heading level of the open section, 0 if it opened without one.
+    let mut section: Option<usize> = None;
+    let mut in_item = false;
 
     for line in markdown.lines() {
-        if line.contains("Behavioral Constraints") || line.contains("🛑") {
-            in_constraints = true;
+        let text = line.trim();
+        let level = line.len() - line.trim_start_matches('#').len();
+        let item = list_item(text);
+        if item.is_none() && (line.contains("Behavioral Constraints") || line.contains("🛑")) {
+            section = Some(level);
+            in_item = false;
             continue;
         }
-        if in_constraints && line.starts_with('#') {
-            break;
-        }
-        if in_constraints && (line.trim().starts_with('*') || line.trim().starts_with('-')) {
-            let clean = line.replace(['*', '-'], "").trim().to_string();
-            if !clean.is_empty() {
-                assertions.push(clean);
+        let Some(open) = section else { continue };
+        if level > 0 && (open == 0 || level <= open) {
+            section = None;
+        } else if let Some(item) = item {
+            assertions.push(item.replace("**", "").trim().to_string());
+            in_item = true;
+        } else if in_item && !text.is_empty() && line.starts_with([' ', '\t']) {
+            if let Some(last) = assertions.last_mut() {
+                last.push(' ');
+                last.push_str(text);
             }
+        } else {
+            in_item = false;
         }
     }
+    assertions.retain(|a| !a.is_empty());
     assertions
 }
 
+fn list_item(text: &str) -> Option<&str> {
+    let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let rest = if digits > 0 {
+        text[digits..].strip_prefix(['.', ')'])?
+    } else {
+        text.strip_prefix(['*', '-', '+'])?
+    };
+    rest.strip_prefix([' ', '\t']).map(str::trim)
+}
+
+/// Whether the text must be there or must not, and the text. `None` if the
+/// assertion is not one of the forms that can be checked.
+fn parse_assertion(assertion: &str) -> Option<(bool, &str)> {
+    // ASCII lowering keeps byte positions.
+    let lower = assertion.to_ascii_lowercase();
+    const FORMS: [(&str, bool); 8] = [
+        ("must not contain ", false),
+        ("shall not contain ", false),
+        ("should not contain ", false),
+        ("must not use the word ", false),
+        ("shall not use the word ", false),
+        ("must contain ", true),
+        ("shall contain ", true),
+        ("should contain ", true),
+    ];
+    let (at, len, required) = FORMS
+        .iter()
+        .filter_map(|&(form, req)| Some((lower.find(form)?, form.len(), req)))
+        .min()?;
+    let mut rest = assertion[at + len..].trim();
+    rest = rest.strip_suffix('.').unwrap_or(rest).trim_end();
+    for filler in ["the word ", "the term "] {
+        if rest.to_ascii_lowercase().starts_with(filler) {
+            rest = rest[filler.len()..].trim_start();
+        }
+    }
+    let quote = rest.chars().next().filter(|c| "'\"`".contains(*c));
+    let target = match quote {
+        // One quoted text and nothing after it.
+        Some(q) => rest[1..]
+            .strip_suffix(q)
+            .filter(|inner| !inner.contains(q))?,
+        None => {
+            let bare = rest.trim_matches(['*', '_']);
+            // "A or B" and "A unless C" cannot be checked as one text.
+            let words: Vec<String> = bare
+                .split_whitespace()
+                .map(str::to_ascii_lowercase)
+                .collect();
+            let joined = words
+                .iter()
+                .any(|w| ["or", "and", "unless", "if", "when", "except"].contains(&w.as_str()));
+            if joined || (!required && words.len() > 1) {
+                return None;
+            }
+            bare
+        }
+    };
+    (!target.is_empty()).then_some((required, target))
+}
+
 /// Validate an output payload against plain-English assertions.
+///
+/// Only "must / shall / should contain X", the same with "not", and "must /
+/// shall not use the word X" are checked, as exact text with matching case.
+/// Put a text of several words in quotes. Anything else is reported as a
+/// violation, because it was not checked. No assertions is not a pass.
 pub fn validate_payload(payload: &str, assertions: &[String]) -> AssertionResult {
     let mut violations = Vec::new();
 
+    if assertions.is_empty() {
+        violations.push("No assertions to check".to_string());
+    }
     for assertion in assertions {
-        let lower = assertion.to_lowercase();
-
-        // "must contain X"
-        if lower.contains("must contain") {
-            let keyword = assertion
-                .split("must contain")
-                .last()
-                .unwrap_or("")
-                .trim()
-                .replace("'", "")
-                .replace("`", "")
-                .replace("\"", "");
-            if !keyword.is_empty() && !payload.contains(&keyword) {
-                violations.push(format!("Missing required: '{}'", keyword));
+        match parse_assertion(assertion) {
+            Some((true, text)) if !payload.contains(text) => {
+                violations.push(format!("Missing required: '{}'", text));
             }
-        }
-
-        // "shall not" / "must not" contain X
-        if lower.contains("shall not")
-            || lower.contains("must not")
-            || lower.contains("no condition")
-        {
-            let forbidden = if lower.contains("contain") {
-                assertion.split("contain").last().unwrap_or("")
-            } else {
-                assertion.split("word").last().unwrap_or("")
-            };
-            let forbidden = forbidden
-                .trim()
-                .replace("'", "")
-                .replace("`", "")
-                .replace("\"", "");
-            if !forbidden.is_empty() && payload.contains(&forbidden) {
-                violations.push(format!("Forbidden term found: '{}'", forbidden));
+            Some((false, text)) if payload.contains(text) => {
+                violations.push(format!("Forbidden term found: '{}'", text));
             }
-        }
-
-        // "must be" / "should be" X
-        if lower.contains("must be ") || lower.contains("should be ") {
-            // General pattern — check if the property is present
-            let parts: Vec<&str> = assertion.splitn(2, "must be ").collect();
-            if parts.len() == 2 {
-                let expected = parts[1].trim().replace("'", "").replace("`", "");
-                if !expected.is_empty() && !payload.contains(&expected) {
-                    violations.push(format!("Expected property: '{}'", expected));
-                }
-            }
+            Some(_) => {}
+            None => violations.push(format!("Cannot check: '{}'", assertion)),
         }
     }
 
@@ -317,15 +361,22 @@ impl GridBridge {
         tree: &HashMap<String, HashMap<String, String>>,
         prefix: &str,
     ) -> usize {
-        let mut count = 0;
-        for (name, children) in tree {
-            if children.contains_key("ROOM.json") {
-                let row = self.cells.len() + 1;
-                self.hydrate(&format!("A{}", row), &format!("{}/{}", prefix, name));
-                count += 1;
+        let mut names: Vec<&String> = tree
+            .iter()
+            .filter(|(_, children)| children.contains_key("ROOM.json"))
+            .map(|(name, _)| name)
+            .collect();
+        names.sort();
+        let mut row = 0;
+        for name in &names {
+            // Skip cells that are already taken.
+            row += 1;
+            while self.cells.contains_key(&format!("A{}", row)) {
+                row += 1;
             }
+            self.hydrate(&format!("A{}", row), &format!("{}/{}", prefix, name));
         }
-        count
+        names.len()
     }
 }
 
@@ -349,7 +400,7 @@ impl TutorLoop {
 
     /// Execute one cycle: generate output, validate, return result.
     pub fn cycle(&mut self, output: &str, spec: &str) -> TutorCycleResult {
-        self.iteration += 1;
+        self.iteration = self.iteration.saturating_add(1);
         let assertions = extract_assertions(spec);
         let result = validate_payload(output, &assertions);
 
@@ -569,7 +620,7 @@ mod tests {
     #[test]
     fn test_validate_empty() {
         let r = validate_payload("anything", &[]);
-        assert!(r.passed);
+        assert!(!r.passed);
     }
 
     // GridBridge tests

@@ -1,9 +1,9 @@
 [package]
 repository = "https://github.com/SuperInstance/plato-runtime-kernel"
 name = "plato-runtime-kernel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "PLATO spatial spreadsheet runtime — room-as-cell tensor bridge, plain-English assertion traps, delta compression, three-way merge"
+description = "PLATO room records, checks of simple plain-English assertions, line-by-line delta and three-way merge"
 license = "MIT"
 
 [dependencies]

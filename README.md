@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Language](https://img.shields.io/badge/language-Rust-orange.svg)](https://www.rust-lang.org/)
 
-> **The spatial spreadsheet engine. Rooms are cells. Cells are tensors. Markdown is the AST. Plain-English bullets are runtime assertions.**
+> **The spatial spreadsheet engine. Rooms are cells. Markdown bullets are checks.**
 
 ---
 
@@ -33,15 +33,15 @@ assert!(result.passed);
 
 ## What It Does
 
-The Plato Engine Block (the C/Rust room runtime) handles sensors, actuators, ticks, and text protocols. But a real system has hundreds of rooms that need to be organized, connected, and kept in sync. The plato-runtime-kernel provides the **spatial model**: rooms as cells in a tensor grid, agents as batons passing between rooms, and Markdown specifications as behavioral contracts.
+The Plato Engine Block (the C/Rust room runtime) handles sensors, actuators, ticks, and text protocols. But a real system has hundreds of rooms that need to be organized, connected, and kept in sync. The plato-runtime-kernel provides the **spatial model**: rooms as cells in a grid, agents as batons passing between rooms, and Markdown specifications as behavioral contracts.
 
-Every room exists at one of five depth levels — from Floor (agents, humans, autonomous behavior) to Metal (raw bits, hardware registers). Rooms can zoom between depths. Agents don't live in rooms — they pass through them, carrying their state in a `Baton`. Traversals are recorded in the room's topology, and over time the traversal weights reveal which rooms are most connected — the spatial equivalent of PageRank. Every room can have a Markdown specification with plain-English behavioral constraints that are validated by assertion traps and a self-correcting `TutorLoop`.
+Every room exists at one of five depth levels — from Floor (agents, humans, autonomous behavior) to Metal (raw bits, hardware registers). Rooms can zoom between depths. Agents don't live in rooms — they pass through them, carrying their state in a `Baton`. Traversals are recorded in the room's topology, and over time the traversal weights show which routes are used most. Every room can have a Markdown specification with plain-English behavioral constraints that are checked by assertion traps, and a `TutorLoop` that counts the tries. Only "contain" and "not contain" bullets can be checked; any other bullet is reported as a violation.
 
 ---
 
 ## Architecture
 
-```
+```text
                     ┌─────────────────────────────┐
                     │      Tensor Grid             │
                     │  ┌──────┬──────┬──────┐      │
@@ -74,7 +74,7 @@ Every room exists at one of five depth levels — from Floor (agents, humans, au
 - **`RoomIdentity`** — Spatial identity: room_id, tensor hash, grid position, depth level
 - **`RoomContract`** — ROOM.json schema defining borders, topology, and runtime assets
 - **`RoomTopology`** — Parent room, adjacent rooms, traversal history with weights
-- **`Baton`** — Immutable execution state passing through rooms (agent's "carry-on luggage")
+- **`Baton`** — Execution state passing through rooms (agent's "carry-on luggage")
 - **`AssertionResult`** — Validation of output against plain-English behavioral constraints
 - **`GridBridge`** — Maps spreadsheet cell coordinates to room paths
 - **`TutorLoop`** — The compile-test-refine cycle: generate output, validate against spec, iterate
@@ -116,6 +116,8 @@ contract.record_traversal("/wheelhouse", "watchdog_baton", 42);
 ### Baton Pattern
 
 ```rust
+use plato_runtime_kernel::*;
+
 let mut baton = Baton::new("watchdog", "/engine_room");
 baton.set_data("coolant_temp", "96.3");
 baton.advance_to("/wheelhouse");
@@ -125,12 +127,14 @@ baton.advance_to("/wheelhouse");
 ### Assertion Traps + TutorLoop
 
 ```rust
+use plato_runtime_kernel::*;
+
 let spec = "## 🛑 Constraints\n* output must contain OK\n* shall not contain ERROR";
 let result = validate_payload("Status: OK, temp: 96.3", &extract_assertions(spec));
 assert!(result.passed);
 
 let mut tutor = TutorLoop::new(5);
-let output = generate_output();
+let output = String::from("Status: OK"); // your generator goes here
 let result = tutor.cycle(&output, spec);
 if result.passed { /* good to go */ }
 ```

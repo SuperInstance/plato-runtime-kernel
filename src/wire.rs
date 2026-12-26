@@ -29,12 +29,15 @@ impl WireTick {
     /// Convert a Baton's state into a wire protocol tick JSON string.
     ///
     /// The baton's `tick` field maps to `seq`, `timestamp_f64()` to `t`,
-    /// and any numeric `operational_data` values are extracted into `data`.
+    /// and any finite numeric `operational_data` values are extracted into `data`.
     pub fn from_baton(baton: &Baton) -> Self {
         let mut data = HashMap::new();
         for (key, val) in &baton.operational_data {
-            if let Ok(f) = val.parse::<f64>() {
-                data.insert(key.clone(), f);
+            match val.parse::<f64>() {
+                Ok(f) if f.is_finite() => {
+                    data.insert(key.clone(), f);
+                }
+                _ => {}
             }
         }
         Self {
@@ -136,9 +139,11 @@ pub fn cmd_history(n: usize) -> String {
     format!("history {}", n)
 }
 
-/// Build an `actuator` command string.
-pub fn cmd_actuator(name: &str, value: f64) -> String {
-    format!("actuator {} {}", name, value)
+/// Build an `actuator` command string. `None` if the name is empty or has
+/// spaces or control characters, or the value is not finite.
+pub fn cmd_actuator(name: &str, value: f64) -> Option<String> {
+    let plain = !name.is_empty() && !name.chars().any(|c| c.is_whitespace() || c.is_control());
+    (plain && value.is_finite()).then(|| format!("actuator {} {}", name, value))
 }
 
 /// Build a `subscribe` command string.
@@ -234,7 +239,10 @@ mod tests {
     fn test_cmd_builders() {
         assert_eq!(cmd_tick(), "tick");
         assert_eq!(cmd_history(20), "history 20");
-        assert_eq!(cmd_actuator("pump", 1.0), "actuator pump 1");
+        assert_eq!(
+            cmd_actuator("pump", 1.0).as_deref(),
+            Some("actuator pump 1")
+        );
         assert_eq!(cmd_subscribe(), "subscribe");
         assert_eq!(cmd_unsubscribe(), "unsubscribe");
         assert_eq!(cmd_quit(), "quit");
