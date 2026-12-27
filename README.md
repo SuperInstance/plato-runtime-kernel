@@ -228,6 +228,22 @@ This repo is part of the **SuperInstance** flagship ecosystem — agent-first co
 
 ---
 
+## Installation
+
+```toml
+[dependencies]
+plato-runtime-kernel = "0.2"
+```
+
+## Links
+
+- API docs: https://docs.rs/plato-runtime-kernel
+- crates.io: https://crates.io/crates/plato-runtime-kernel
+- Sibling crate: [plato-midi-bridge](https://crates.io/crates/plato-midi-bridge)
+- Sibling crate: [plato-timing](https://crates.io/crates/plato-timing)
+- Sibling crate: [plato-tile-room-bridge](https://crates.io/crates/plato-tile-room-bridge)
+- Sibling crate: [plato-fleet-graph](https://crates.io/crates/plato-fleet-graph)
+
 ## License
 
 MIT

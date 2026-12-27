@@ -1,7 +1,7 @@
 [package]
 repository = "https://github.com/SuperInstance/plato-runtime-kernel"
 name = "plato-runtime-kernel"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "PLATO room records, checks of simple plain-English assertions, line-by-line delta and three-way merge"
 license = "MIT"
