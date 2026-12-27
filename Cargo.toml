@@ -6,6 +6,11 @@ edition = "2021"
 description = "PLATO room records, checks of simple plain-English assertions, line-by-line delta and three-way merge"
 license = "MIT"
 
+homepage = "https://github.com/SuperInstance/plato-runtime-kernel"
+documentation = "https://docs.rs/plato-runtime-kernel"
+readme = "README.md"
+keywords = ["plato", "runtime", "kernel", "math", "algorithms"]
+categories = ["mathematics", "algorithms"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
